@@ -4,11 +4,11 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 const API_KEY = process.env.KIRIM_CHAT_API_KEY;
-const API_URL = process.env.KIRIM_CHAT_API_URL || 'https://api.kirim.chat/v1';
+const API_URL = process.env.KIRIM_CHAT_API_URL || 'https://api-prod.kirim.chat/api/v1/public';
 
 /**
- * Mengirim pesan teks melalui kirim.chat API
- * @param {string} to - Nomor WhatsApp tujuan (format: 6281234567890)
+ * Mengirim pesan teks melalui KirimChat Public API
+ * @param {string} to - Nomor WhatsApp tujuan (format E.164, misal: 6281234567890)
  * @param {string} message - Pesan yang akan dikirim
  * @returns {Promise<Object>} Response dari API
  */
@@ -19,15 +19,16 @@ export async function sendMessage(to, message) {
     }
 
     const response = await axios.post(
-      `${API_URL}/messages`,
+      `${API_URL}/messages/send`,
       {
-        to: to,
-        message: message,
-        type: 'text'
+        phone_number: to,
+        channel: 'whatsapp',
+        message_type: 'text',
+        content: message
       },
       {
         headers: {
-          'Authorization': `Bearer ${API_KEY}`,
+          Authorization: `Bearer ${API_KEY}`,
           'Content-Type': 'application/json'
         }
       }
@@ -41,8 +42,8 @@ export async function sendMessage(to, message) {
 }
 
 /**
- * Mengirim pesan dengan media (gambar, dokumen, dll)
- * @param {string} to - Nomor WhatsApp tujuan
+ * Mengirim pesan dengan media (gambar, dokumen, dll) via KirimChat Public API
+ * @param {string} to - Nomor WhatsApp tujuan (format E.164)
  * @param {string} mediaUrl - URL media yang akan dikirim
  * @param {string} caption - Caption untuk media
  * @param {string} mediaType - Tipe media: image, document, video, audio
@@ -55,16 +56,17 @@ export async function sendMediaMessage(to, mediaUrl, caption = '', mediaType = '
     }
 
     const response = await axios.post(
-      `${API_URL}/messages`,
+      `${API_URL}/messages/send`,
       {
-        to: to,
+        phone_number: to,
+        channel: 'whatsapp',
+        message_type: mediaType,
         media_url: mediaUrl,
-        caption: caption,
-        type: mediaType
+        caption: caption
       },
       {
         headers: {
-          'Authorization': `Bearer ${API_KEY}`,
+          Authorization: `Bearer ${API_KEY}`,
           'Content-Type': 'application/json'
         }
       }
@@ -78,28 +80,34 @@ export async function sendMediaMessage(to, mediaUrl, caption = '', mediaType = '
 }
 
 /**
- * Mengirim pesan template (untuk pesan yang sudah disetujui WhatsApp)
- * @param {string} to - Nomor WhatsApp tujuan
- * @param {string} templateName - Nama template yang sudah terdaftar
- * @param {Array} parameters - Parameter untuk template
+ * Mengirim pesan template WhatsApp (pre-approved) via KirimChat Public API
+ * @param {string} to - Nomor WhatsApp tujuan (format E.164)
+ * @param {string} templateName - Nama template sesuai yang terdaftar di Meta
+ * @param {Array} components - Komponen template (body/header/buttons)
  * @returns {Promise<Object>} Response dari API
  */
-export async function sendTemplateMessage(to, templateName, parameters = []) {
+export async function sendTemplateMessage(to, templateName, components = []) {
   try {
     if (!API_KEY) {
       throw new Error('KIRIM_CHAT_API_KEY tidak ditemukan di environment variables');
     }
 
     const response = await axios.post(
-      `${API_URL}/messages/template`,
+      `${API_URL}/messages/send`,
       {
-        to: to,
-        template_name: templateName,
-        parameters: parameters
+        phone_number: to,
+        channel: 'whatsapp',
+        message_type: 'template',
+        template: {
+          name: templateName,
+          // default bahasa Indonesia; sesuaikan jika perlu
+          language: { code: 'id' },
+          components: components
+        }
       },
       {
         headers: {
-          'Authorization': `Bearer ${API_KEY}`,
+          Authorization: `Bearer ${API_KEY}`,
           'Content-Type': 'application/json'
         }
       }

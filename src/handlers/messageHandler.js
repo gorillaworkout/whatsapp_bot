@@ -7,8 +7,7 @@ import { sendMessage } from '../services/kirimChatService.js';
  */
 export async function handleIncomingMessage(webhookData) {
   try {
-    // Ekstrak informasi pesan dari webhook
-    // Format webhook bisa berbeda tergantung kirim.chat API
+    // Ekstrak informasi pesan dari webhook KirimChat
     const messageData = extractMessageData(webhookData);
     
     if (!messageData) {
@@ -38,44 +37,48 @@ export async function handleIncomingMessage(webhookData) {
  * Format ini mungkin perlu disesuaikan dengan format webhook kirim.chat yang sebenarnya
  */
 function extractMessageData(webhookData) {
-  // Format umum webhook WhatsApp Business API
-  // Sesuaikan dengan format kirim.chat yang sebenarnya
-  
-  // Format 1: Jika menggunakan format standar
-  if (webhookData.from && webhookData.message) {
+  // Format resmi KirimChat (webhooks overview):
+  // {
+  //   "event": "message.received",
+  //   "timestamp": "...",
+  //   "data": {
+  //     "message_id": "msg_xyz789",
+  //     "customer_id": "clxxx1234567890",
+  //     "customer_phone": "628123456789",
+  //     "channel": "whatsapp",
+  //     "direction": "inbound",
+  //     "message_type": "text",
+  //     "content": "Hello, I need help!",
+  //     "media_url": null
+  //   }
+  // }
+
+  // Pastikan event message.received dan ada data
+  if (
+    webhookData &&
+    webhookData.event === 'message.received' &&
+    webhookData.data &&
+    webhookData.data.channel === 'whatsapp' &&
+    webhookData.data.direction === 'inbound'
+  ) {
+    const d = webhookData.data;
     return {
-      from: webhookData.from,
-      message: webhookData.message,
-      messageId: webhookData.messageId || webhookData.id,
+      from: d.customer_phone,
+      message: d.content,
+      messageId: d.message_id,
       timestamp: webhookData.timestamp || Date.now()
     };
   }
 
-  // Format 2: Jika nested dalam object
+  // Fallback: kalau nanti KirimChat menambah format lain
   if (webhookData.data) {
-    const data = webhookData.data;
+    const d = webhookData.data;
     return {
-      from: data.from || data.sender,
-      message: data.message || data.text || data.body,
-      messageId: data.messageId || data.id,
-      timestamp: data.timestamp || Date.now()
+      from: d.customer_phone || d.phone_number || d.from,
+      message: d.content || d.message || d.text || d.body,
+      messageId: d.message_id || d.id,
+      timestamp: webhookData.timestamp || d.timestamp || Date.now()
     };
-  }
-
-  // Format 3: Jika menggunakan format WhatsApp Cloud API
-  if (webhookData.entry && webhookData.entry[0]?.changes) {
-    const change = webhookData.entry[0].changes[0];
-    const value = change?.value;
-    
-    if (value?.messages && value.messages[0]) {
-      const msg = value.messages[0];
-      return {
-        from: msg.from,
-        message: msg.text?.body || msg.body,
-        messageId: msg.id,
-        timestamp: msg.timestamp
-      };
-    }
   }
 
   return null;
